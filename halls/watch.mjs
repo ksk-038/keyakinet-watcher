@@ -715,8 +715,8 @@ async function main() {
   for (const hall of config.halls) {
     console.log(`▶ ${hall.city} ${hall.name}`);
     const jstHour = (new Date().getUTCHours() + 9) % 24;
-    if (hall.openFrom != null && jstHour < hall.openFrom) {
-      console.log(`  予約システムの受付時間前（${hall.openFrom}時〜）なので今回は見ない`);
+    if ((hall.openFrom != null && jstHour < hall.openFrom) || (hall.openUntil != null && jstHour >= hall.openUntil)) {
+      console.log(`  予約システムの利用時間外（${hall.openFrom ?? 0}時〜${hall.openUntil ?? 24}時）なので今回は見ない`);
       continue;
     }
     try {
