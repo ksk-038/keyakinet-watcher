@@ -48,17 +48,30 @@ function updateCalendar(ss, rows, at) {
     if (!m) return;
     const mine = rows.filter((r) => r.cal && hallText.indexOf(r.cal) >= 0 && Number(r.date.slice(5, 7)) === Number(m[1]));
     if (!mine.length) return;
-    // 1つの行に複数のホールが入るとき（川崎の3市民館など）は、ホール名を先頭につける
-    const many = new Set(mine.map((r) => r.hall)).size > 1;
-    const lines = mine.sort((x, y) => (x.hall || '').localeCompare(y.hall || '') || x.date.localeCompare(y.date)).map((r) => {
-      const d = new Date(`${r.date}T00:00:00+09:00`);
-      const label = `${d.getMonth() + 1}/${d.getDate()}(${wd[d.getDay()]})`;
+    // 1日分の状態（例: 「午前・午後 空き」「×」「受付前」）
+    const status = (r) => {
       const free = ['午前', '午後', '夜間'].filter((k) => /[●〇○]|空き/.test(r.slots[k] || ''));
       const vals = ['午前', '午後', '夜間'].map((k) => r.slots[k]).filter((v) => v != null);
-      const pre = many ? `${String(r.hall || '').replace(/^\S+\s/, '').replace(/ 大ホール$/, '')} ` : '';
-      if (free.length) return `${pre}${label} ${free.join('・')} 空き`;
-      if (vals.length && vals.every((v) => v === '-')) return `${pre}${label} 受付前`;
-      return `${pre}${label} ×`;
+      if (free.length) return `${free.join('・')} 空き`;
+      if (vals.length && vals.every((v) => v === '-')) return '受付前';
+      if (vals.some((v) => /市内/.test(v))) return '市内の方のみ';
+      return '×';
+    };
+    const label = (date) => {
+      const d = new Date(`${date}T00:00:00+09:00`);
+      return `${d.getMonth() + 1}/${d.getDate()}(${wd[d.getDay()]})`;
+    };
+    const dates = [...new Set(mine.map((r) => r.date))].sort();
+    const hallsHere = [...new Set(mine.map((r) => r.hall))];
+    // 1つの行に複数のホールが入るとき（川崎の3市民館など）は、同じ状態のホールをまとめて書く
+    const short = (h) => String(h || '').replace(/^\S+\s/, '').replace(/ 大ホール$/, '').replace(/市民館$/, '');
+    const lines = dates.map((date) => {
+      const st = {};
+      mine.filter((r) => r.date === date).forEach((r) => { (st[status(r)] = st[status(r)] || []).push(short(r.hall)); });
+      const keys = Object.keys(st);
+      if (hallsHere.length === 1) return `${label(date)} ${keys[0]}`;
+      if (keys.length === 1) return `${label(date)} ${hallsHere.length}館とも ${keys[0]}`;
+      return `${label(date)} ${keys.map((k) => `${st[k].join('・')} ${k}`).join('／')}`;
     });
     sh.getRange(5 + i, col).setValue(lines.join('\n'));
   });
