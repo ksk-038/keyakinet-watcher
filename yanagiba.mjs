@@ -95,9 +95,10 @@ export async function load(watch, today, ward) {
     const dates = new Set(gaps.map((g) => g.date));
     console.log(`YANAGIBAのまだ取れていない日: ${[...dates].sort().map(L.label).join(' ') || 'なし'}`);
     // 空き検索（アプリに載せない練習用）。日にち・時間・拠点・広さ（min〜max）
+    //   今日の分も調べる（その日のうちに使える空きを探すこともあるため。まだ取れていない日の練習は明日から）
     const searches = list.flatMap((x) =>
       (x.searches || [])
-        .filter((q) => q.date > today && q.date <= far && forBase(x.team_id, q.base || null))
+        .filter((q) => q.date >= today && q.date <= far && forBase(x.team_id, q.base || null))
         .map((q) => ({ team: x.team_id, id: q.id, date: q.date, time: q.time || null, title: '空き検索', min: q.min_area ?? null, max: q.max_area ?? null, line: q.line === true })),
     );
     const sdates = new Set(searches.map((q) => q.date));
