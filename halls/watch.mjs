@@ -623,8 +623,8 @@ async function readStagia(hall, dates) {
   const { chromium } = await import('playwright');
   const browser = await chromium.launch();
   try {
-    const p = await browser.newPage({ locale: 'ja-JP' });
-    p.on('dialog', (d) => d.accept().catch(() => {}));
+    let ctx = null;
+    let p = null;
     const nav = async (fn) => { await Promise.all([p.waitForNavigation({ waitUntil: 'networkidle', timeout: 40000 }).catch(() => {}), fn()]); await p.waitForTimeout(600); };
     const pick = async (sel, label, fn) => {
       // 画面の表示が遅いことがあるので、選択肢が出るまで待つ
@@ -638,6 +638,11 @@ async function readStagia(hall, dates) {
     };
     const noMonth = new Set();
     const openSearch = async () => {
+      // 同じ接続で最初からやり直すと「お探しのページを表示できません」になることがあるので、毎回まっさらな状態で開く
+      if (ctx) await ctx.close().catch(() => {});
+      ctx = await browser.newContext({ locale: 'ja-JP' });
+      p = await ctx.newPage();
+      p.on('dialog', (d) => d.accept().catch(() => {}));
       await p.goto(hall.top, { waitUntil: 'networkidle' });
       await nav(async () => (await p.$$('input[type=image]'))[1].click()); // 多機能操作
       await nav(() => p.click('text=空き状況の確認'));
@@ -755,9 +760,12 @@ async function main() {
     }
     await line(lines.join('\n'));
   }
-  // エラーは12時間に1回まで知らせる
-  if (errors.length && Date.now() - (state.errorAt || 0) > 12 * 3600e3) {
-    await line(`⚠️ ホール空き監視でエラー\n${errors.map((e) => `${e.hall}: ${e.msg}`).join('\n')}`);
+  // 予約サイトの一時的な不調で1回だけ失敗することがあるので、2回続けて失敗したホールだけ知らせる（12時間に1回まで）
+  const prevFailed = new Set(state.failed || []);
+  const lasting = errors.filter((e) => prevFailed.has(e.hall));
+  state.failed = errors.map((e) => e.hall);
+  if (lasting.length && Date.now() - (state.errorAt || 0) > 12 * 3600e3) {
+    await line(`⚠️ ホール空き監視でエラー（2回続けて失敗）\n${lasting.map((e) => `${e.hall}: ${e.msg}`).join('\n')}`);
     state.errorAt = Date.now();
   }
   // 空きがなくなった枠は記録から外す（また空いたら知らせる）。読めなかったホールの分は残す
