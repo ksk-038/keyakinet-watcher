@@ -210,6 +210,9 @@ async function main() {
   const seen = new Set(first ? open.map(key) : state.notified);
   if (first) console.log('初回のため、今ある空きは記録だけします（全部見たいときは notify_all で実行）');
   const fresh = open.filter((s) => !seen.has(key(s)));
+  // 空き検索を作ってすぐの最初の結果は LINE に送らない（送ったことにして、あとで同じ空きを送らない）
+  const quiet = fresh.filter((s) => Y.firstLook(s, G, NAME, placed));
+  if (quiet.length) { console.log(`作ってすぐの空き検索の結果なので LINE に送らない: ${quiet.length}コマ`); fresh.splice(0, fresh.length, ...fresh.filter((s) => !quiet.includes(s))); }
   console.log(`空き ${open.length}コマ（新しく見つかった分 ${fresh.length}コマ）`);
   if (DEBUG && open.length) console.log(`--- 通知文のプレビュー ---\n${buildMessage(open)}`);
   if (process.env.NOTIFY_ALL === '1') await line(open.length ? buildMessage(open, `📋 ${NAME}の今の空き状況（大きい部屋）`) : `📋 ${NAME}: 今は条件に合う空きがありません`);

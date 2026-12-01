@@ -236,6 +236,9 @@ async function main() {
   const seen = new Set(first ? open.map(key) : state.notified);
   if (first) console.log('初回のため、今ある空きは記録だけします');
   const fresh = open.filter((s) => !seen.has(key(s)));
+  // 空き検索を作ってすぐの最初の結果は LINE に送らない（送ったことにして、あとで同じ空きを送らない）
+  const quiet = fresh.filter((s) => Y.firstLook(s, G, NAME, placed));
+  if (quiet.length) { console.log(`作ってすぐの空き検索の結果なので LINE に送らない: ${quiet.length}コマ`); fresh.splice(0, fresh.length, ...fresh.filter((s) => !quiet.includes(s))); }
   console.log(`空き ${placed.length}コマ（LINEの対象 ${open.length}・新しい分 ${fresh.length}）`);
   if (DEBUG && placed.length) console.log(`--- 空きのプレビュー ---\n${buildMessage(placed, '（プレビュー）')}`);
   if (process.env.NOTIFY_ALL === '1') await line(open.length ? buildMessage(open, `📋 ${NAME}の今の空き状況`) : `📋 ${NAME}: 今は条件に合う空きがありません`);

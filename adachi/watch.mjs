@@ -154,6 +154,9 @@ async function main() {
   const key = (s) => `${s.date}|${s.place}|${s.time}`;
   const seen = new Set(state.notified || []);
   const fresh = open.filter((s) => !seen.has(key(s)));
+  // 空き検索を作ってすぐの最初の結果は LINE に送らない（送ったことにして、あとで同じ空きを送らない）
+  const quiet = fresh.filter((s) => Y.firstLook(s, G, NAME, slots));
+  if (quiet.length) { console.log(`作ってすぐの空き検索の結果なので LINE に送らない: ${quiet.length}コマ`); fresh.splice(0, fresh.length, ...fresh.filter((s) => !quiet.includes(s))); }
   if (DEBUG && open.length) console.log(`--- 通知文のプレビュー ---\n${buildMessage(open)}`);
   if (process.env.NOTIFY_ALL === '1') await line(open.length ? buildMessage(open, `📋 ${NAME}の今の空き`) : `📋 ${NAME}: 今は条件に合う空きがありません`);
   else if (fresh.length) await line(buildMessage(L.widen(fresh, slots)));

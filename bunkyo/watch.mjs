@@ -253,6 +253,9 @@ async function main() {
   open = placed.filter((s) => Y.lineOk(s, G, '文京区', placed));
   const seen = new Set(state.notified);
   const fresh = open.filter((s) => !seen.has(L.slotKey(s)));
+  // 空き検索を作ってすぐの最初の結果は LINE に送らない（送ったことにして、あとで同じ空きを送らない）
+  const quiet = fresh.filter((s) => Y.firstLook(s, G, '文京区', placed));
+  if (quiet.length) { console.log(`作ってすぐの空き検索の結果なので LINE に送らない: ${quiet.length}コマ`); fresh.splice(0, fresh.length, ...fresh.filter((s) => !quiet.includes(s))); }
   console.log(`空き ${open.length}コマ（新しく見つかった分 ${fresh.length}コマ）`);
   if (process.env.DEBUG === '1' && open.length) console.log(`--- 通知文のプレビュー ---\n${buildMessage(open)}`);
   // 新しく空いたコマに、つながる今の空きも足して「13:00〜17:30」のように送る

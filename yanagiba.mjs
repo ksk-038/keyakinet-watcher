@@ -99,7 +99,7 @@ export async function load(watch, today, ward) {
     const searches = list.flatMap((x) =>
       (x.searches || [])
         .filter((q) => q.date >= today && q.date <= far && forBase(x.team_id, q.base || null))
-        .map((q) => ({ team: x.team_id, id: q.id, date: q.date, time: q.time || null, title: '空き検索', min: q.min_area ?? null, max: q.max_area ?? null, line: q.line === true })),
+        .map((q) => ({ team: x.team_id, id: q.id, date: q.date, time: q.time || null, title: '空き検索', min: q.min_area ?? null, max: q.max_area ?? null, line: q.line === true, at: q.at || null })),
     );
     const sdates = new Set(searches.map((q) => q.date));
     if (searches.length) console.log(`空き検索: ${searches.map((q) => `${L.label(q.date)} ${q.time || '終日'} ${q.min ?? 0}〜${q.max ?? ''}㎡`).join(' / ')}`);
@@ -333,12 +333,27 @@ export function lineOk(s, G, ward, all = null) {
     return covers(span, range(g.time));
   });
   if (full) return true;
-  // 空き検索は、LINEを受け取る人（アプリの設定の line_user）が足した検索だけ LINE に送る。ほかの人の検索はアプリの結果だけ
-  return (G.searches || []).filter((q) => q.line).some((q) => {
+  return lineSearches(s, G, ward, span).length > 0;
+}
+
+// 空き検索は、LINEを受け取る人（アプリの設定の line_user）が足した検索だけ LINE に送る。ほかの人の検索はアプリの結果だけ
+function lineSearches(s, G, ward, span) {
+  return (G.searches || []).filter((q) => q.line).filter((q) => {
     if (q.date !== s.date || !inRange(s.area ?? null, q, s.cap ?? null)) return false;
     if (ward && s.place && hidden(G, q.team, ward, s.place, s.date)) return false;
     return covers(span, range(q.time));
   });
+}
+
+// 空き検索を作ってすぐ（45分以内）の最初の結果は、LINE に送らない（アプリの検索結果で見てもらう）。そのあと新しく空いたものは送る
+//   まだ取れていない練習の日にも当てはまる空きは、今までどおり送る
+const FIRST_MIN = 45;
+export function firstLook(s, G, ward, all = null) {
+  const span = chainSpan(s, all);
+  const full = s.usual !== false && bookable(G, ward, s.place, s.date) && (G.gaps || []).some((g) => g.date === s.date && !(ward && s.place && hidden(G, g.team, ward, s.place, s.date)) && !(ward && muted(G, g.team, ward, s.place, s.date, g.base)) && !tooBig(s.area ?? null, s.date, g.base) && covers(span, range(g.time)));
+  if (full) return false;
+  const qs = lineSearches(s, G, ward, span);
+  return qs.length > 0 && qs.every((q) => q.at && Date.now() - Date.parse(q.at) < FIRST_MIN * 60e3);
 }
 
 // アプリに送る（その区の分をまるごと。なくなった空きはアプリ側で消える）
