@@ -18,7 +18,7 @@
 
   "notifyMarks": ["○", "△"],
   "slotMarks": ["○"],
-  "maxCheckPerWindow": 16,
+  "maxCheckPerWindow": 10,
 
   "quietHours": { "from": 1, "to": 6 },
 
