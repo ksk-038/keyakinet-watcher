@@ -18,7 +18,7 @@
 
   "notifyMarks": ["○", "△"],
   "slotMarks": ["○"],
-  "maxCheckPerWindow": 10,
+  "maxCheckPerWindow": 16,
 
   "quietHours": { "from": 1, "to": 6 },
 
@@ -30,7 +30,10 @@
     "useCode": "40"
   },
 
-  "_searchFacilitiesの説明": "空き検索で100㎡未満の部屋を探すときは、ここの施設だけ",
+  "_allFacilitiesの説明": "true のときは、予約サイトで「体操・ダンス」で借りられる施設を全部見る（下の施設の一覧は使わない。ブラウザで読むときだけ facilities を使う）。部屋の広さは、練習（まだ取れていない日）・空き検索の条件で判断",
+  "allFacilities": true,
+
+  "_searchFacilitiesの説明": "空き検索で100㎡未満の部屋を探すときは、ここの施設だけ（allFacilities のときは使わない）",
   "searchFacilities": ["男女平等センター", "大原地域活動センター", "大塚地域活動センター", "向丘地域活動センター", "汐見地域活動センター", "福祉センター江戸川橋", "総合体育館", "スポーツセンター", "江戸川橋体育館"],
 
   "_weekdayFacilitiesの説明": "YANAGIBAのまだ取れていない平日（土日祝以外）だけ、ここの施設も見る（100㎡以上か広さ不明の部屋）。土曜は上の facilities のまま",

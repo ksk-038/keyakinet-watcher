@@ -60,6 +60,7 @@ export class Site {
 const dec = (s) => s.replace(/&#x([0-9A-F]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16))).replace(/&amp;/g, '&');
 
 // 利用目的で検索して、施設を選び、日ごとの空き状況の画面まで
+// facilities が null のときは、「体操・ダンス」で借りられる施設を全部見る
 export async function open(site, purpose, facilities) {
   await site.req('Home');
   await site.req('Home/SearchByPurpose', site.form([
@@ -71,10 +72,10 @@ export async function open(site, purpose, facilities) {
   const hidden = [...html.matchAll(/<input type="hidden" name="(SelectFacilities\.Facilities\[\d+\]\.SelectedFacility\.(?:Value|Text))" value="([^"]*)"/g)].map((m) => [m[1], dec(m[2])]);
   const list = [];
   for (let i = 0; i < hidden.length; i += 2) if (/Value$/.test(hidden[i][0])) list.push({ value: hidden[i][1], name: hidden[i + 1]?.[1] });
-  const want = new Set(facilities.map(L.norm));
-  const picked = list.filter((f) => want.has(L.norm(f.name)));
+  const want = facilities ? new Set(facilities.map(L.norm)) : null;
+  const picked = want ? list.filter((f) => want.has(L.norm(f.name))) : list;
   if (!picked.length) throw new Error(`施設の一覧が読めません（${list.length}件）`);
-  const missing = facilities.filter((n) => !list.some((f) => L.norm(f.name) === L.norm(n)));
+  const missing = (facilities || []).filter((n) => !list.some((f) => L.norm(f.name) === L.norm(n)));
   if (missing.length) console.warn(`⚠ 一覧に見つからなかった施設: ${missing.join('、')}`);
   await site.req('AvailabilityCheckApplySelectFacility/Next', site.form([...hidden, ...picked.map((f, i) => [`SelectFacilities.Selected[${i}]`, f.value])]));
   await site.req('AvailabilityCheckApplySelectDays');

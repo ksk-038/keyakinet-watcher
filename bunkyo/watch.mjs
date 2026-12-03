@@ -97,8 +97,8 @@ function configFor(start, until, G) {
   const wd = [...G.dates].some((d) => inWin(d) && !Y.isRestDay(d)) || [...G.sdates].some(inWin);
   return wd ? { ...config, facilities: [...new Set([...config.facilities, ...WD_ONLY])] } : config;
 }
-// 平日用だけの施設は、まだ取れていない平日だけ
-const facilityOk = (c, G) => !L.badRoom(c.room) && !WD_ONLY.has(c.facility) || ((config.weekdayFacilities || []).includes(c.facility) && G.dates.has(c.date) && !Y.isRestDay(c.date));
+// 平日用だけの施設は、まだ取れていない平日だけ（allFacilities のときは全部の施設が対象）
+const facilityOk = (c, G) => config.allFacilities ? !L.badRoom(c.room) : (!L.badRoom(c.room) && !WD_ONLY.has(c.facility) || ((config.weekdayFacilities || []).includes(c.facility) && G.dates.has(c.date) && !Y.isRestDay(c.date)));
 // いつもの条件（YANAGIBAのまだ取れていない平日は100㎡以上も）
 const usualOk = (c, G) => facilityOk(c, G) && (roomOk(c, config.roomFilter) || (G.dates.has(c.date) && Y.bigEnough(areaOf(c.facility, c.room), c.date, c.cap ?? null)));
 // 空き検索の日は、その広さの部屋。100㎡未満の部屋は searchFacilities の施設だけ
@@ -106,7 +106,7 @@ const searchOk = (c, G) => {
   if (L.badRoom(c.room)) return false;
   const a = areaOf(c.facility, c.room);
   if (!Y.searchHit(G, c.date, a, c.cap ?? null)) return false;
-  return !config.searchFacilities || (a != null && a >= 100) || config.searchFacilities.includes(c.facility);
+  return config.allFacilities || !config.searchFacilities || (a != null && a >= 100) || config.searchFacilities.includes(c.facility);
 };
 
 async function loadGrid(page, start, cfg = config) {
@@ -170,7 +170,8 @@ async function scanWindow(browser, start, until, targets, cache, G) {
 const SYM = { vacant: '○', some: '△', full: '×', lot: '抽選' };
 async function scanHttp(dates, targets, cache, G) {
   const site = new H.Site();
-  const names = await H.open(site, config.purpose, [...new Set([...config.facilities, ...WD_ONLY])]);
+  // allFacilities：「体操・ダンス」で借りられる施設を全部（ほかの区と同じ。部屋の広さは練習・空き検索の条件で見る）
+  const names = await H.open(site, config.purpose, config.allFacilities ? null : [...new Set([...config.facilities, ...WD_ONLY])]);
   console.log(`施設 ${names.length}か所`);
   const out = [];
   for (const date of dates) {
