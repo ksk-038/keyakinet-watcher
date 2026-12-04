@@ -25,7 +25,7 @@ concurrency:
 jobs:
   watch:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30 # 24館を読むのに12〜15分かかるので余裕をもたせる
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
