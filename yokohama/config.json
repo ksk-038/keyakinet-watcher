@@ -1,0 +1,14 @@
+{
+  "_説明": "横浜市（横浜市市民利用施設予約システム）用。東京拠点。利用目的「ダンス（音楽あり）」で出てくる施設・部屋を見張る（関内ホールの監視と同じ読み方）。ここを書き換えると見張る条件が変わります",
+  "base": "https://www.shisetsu.city.yokohama.lg.jp/user/",
+  "top": "https://www.shisetsu.city.yokohama.lg.jp/user/Home",
+  "purpose": { "useName": "^ダンス（音楽あり）$" },
+  "_times": "横浜市の時間の区分（午前・午後・夜間）の時刻。地区センターなどの多くの施設はこの時刻",
+  "times": { "午前": "9:00〜12:00", "午後": "13:00〜17:00", "夜間": "18:00〜21:00" },
+  "watch": { "weekdays": [], "monthsAhead": 2, "dates": [], "excludeDates": [] },
+  "_excludeRoomWords": "ダンスに使えない・小さい部屋は外す",
+  "excludeRoomWords": ["和室", "茶室", "調理", "料理", "工芸", "陶芸", "会議室", "研修室", "学習室", "図書", "保育", "半面", "1/2", "１／２"],
+  "roomFilter": { "minArea": 150, "includeUnlabeled": true },
+  "notifyMarks": ["○", "△"],
+  "quietHours": { "from": 1, "to": 6 }
+}

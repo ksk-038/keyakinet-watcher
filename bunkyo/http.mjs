@@ -205,6 +205,9 @@ export async function weekH(site, start, tz) {
   if (j?.[0]?.Result === 'Error') throw new Error(`日ごとの空き状況でエラー ${j[0].Information}（${start}）`);
   site.modelH = (Array.isArray(j) ? j : [j]).find((x) => Array.isArray(x?.Horizontal))?.Horizontal || site.modelH;
   const out = [];
-  for (const f of site.modelH) for (const r of f.Common?.Rows || []) for (const c of r.Cells || []) out.push({ room: (r.Name || '').trim(), date: c.UseDate.slice(0, 10), vacant: c.VacantStatus, disp: c.DisplayStatusForUser });
+  if (DEBUG && !site.loggedKeys) { site.loggedKeys = true; const f0 = site.modelH[0] || {}; console.log(`      [横型の中身] 施設のキー: ${Object.keys(f0).join(',')} / Common: ${Object.keys(f0.Common || {}).join(',')} / 部屋: ${Object.keys(f0.Common?.Rows?.[0] || {}).join(',')}`); }
+  // 施設の名前（横浜市のように施設がたくさんあるとき、部屋名だけでは区別できないため）
+  const facName = (f) => String(f.FacilityName ?? f.Name ?? f.Common?.FacilityName ?? f.Common?.Name ?? f.Title ?? '').trim();
+  for (const f of site.modelH) for (const r of f.Common?.Rows || []) for (const c of r.Cells || []) out.push({ facility: facName(f), room: (r.Name || '').trim(), date: c.UseDate.slice(0, 10), vacant: c.VacantStatus, disp: c.DisplayStatusForUser });
   return out;
 }
