@@ -56,49 +56,58 @@ function buildMessage(slots, title = `🎉 ${NAME}に空きが出ました`) {
   return lines.join('\n');
 }
 
-async function scan(dates, G) {
-  const site = new H.Site(config.base);
-  const home = dec(await site.req('Home'));
+// 利用目的で検索して、出てきた施設を全部選んだ状態にする（その目的で使える部屋の表になる）
+async function openPurpose(re, home, site) {
   const all = [...home.matchAll(/"PurposeCategoryCode":(\d+),"PurposeCode":(\d+),"PurposeName":"([^"]+)"/g)];
-  const hit = all.find((m) => new RegExp(config.purpose.useName).test(m[3]));
-  if (DEBUG) console.log(`利用目的の一覧: ${[...new Set(all.map((m) => m[3]))].join('、')}`);
-  if (!hit) throw new Error(`利用目的「${config.purpose.useName}」がありません`);
+  const hit = all.find((m) => new RegExp(re).test(m[3]));
+  if (!hit) { console.log(`⚠ 利用目的「${re}」がありません`); return 0; }
   await site.req('Home/SearchByPurpose', site.form([
     ['HomeModel.SelectedPlaceClassCategory', '1'], ['HomeModel.CapacityFromByPlaceClass', ''], ['HomeModel.CapacityToByPlaceClass', ''],
     ['HomeModel.SelectedPurposeCategory', hit[1]], ['HomeModel.SelectedPurpose', hit[2]],
     ['HomeModel.CapacityFromByPurpose', ''], ['HomeModel.CapacityToByPurpose', ''], ['SelectedLanguageCode', '0'],
   ]));
   const html = await site.req('AvailabilityCheckApplySelectFacility');
-  // 施設ごとの hidden（全部の施設を選ぶ）
   const hidden = [...html.matchAll(/<input type="hidden"[^>]*?name="(SelectFacilities\.Facilities\[(\d+)\]\.SelectedFacility\.(?:Value|Text))"[^>]*?value="([^"]*)"/g)].map((m) => [m[1], dec(m[3]), m[2]]);
   const list = [];
   for (const [k, v, idx] of hidden) if (/Value$/.test(k)) list.push({ value: v, idx, name: hidden.find((h) => h[2] === idx && /Text$/.test(h[0]))?.[1] });
-  console.log(`施設: ${list.length}か所（利用目的「${hit[3]}」）`);
-  if (DEBUG) console.log(`施設の一覧: ${list.map((f) => f.name).join('、')}`);
-  if (!list.length) throw new Error('施設の一覧が読めません');
+  console.log(`利用目的「${hit[3]}」: ${list.length}施設`);
+  if (DEBUG) console.log(`  施設の一覧: ${list.map((f) => f.name).join('、')}`);
+  if (!list.length) return 0;
   await site.req('AvailabilityCheckApplySelectFacility/Next', site.form([...hidden.map(([k, v]) => [k, v]), ...list.map((f) => [`SelectFacilities.Facilities[${f.idx}].IsChecked`, 'true']), ...list.map((f, i) => [`SelectFacilities.Selected[${i}]`, f.value])]));
+  return list.length
+}
 
+async function scan(dates, G) {
   const tset = new Set(dates);
   const open = [];
   const roomLog = new Map();
   const marks = new Map();
-  // 1週間ずつ（日曜は前の土曜から）×午前・午後・夜間
+  const seen = new Set(); // 2つの利用目的で同じ部屋が出ても1回だけ
   const starts = [...new Set(dates.map((d) => (L.weekday(d) === '日' ? L.addDays(d, -1) : d)))];
-  const done = new Set();
-  for (const st of starts) {
-    if (done.has(st)) continue;
-    for (const [tz, zone] of [[1, '午前'], [2, '午後'], [3, '夜間']]) {
-      const cells = await H.weekH(site, st, tz);
-      for (const c of cells) {
-        done.add(c.date);
-        const label = `${c.facility ? `${c.facility} ` : ''}${c.room}`.trim();
-        if (L.badRoom(label) || config.excludeRoomWords.some((w) => L.norm(label).includes(L.norm(w)))) continue;
-        const ok = roomOk(null, config.roomFilter) || Y.searchHit(G, c.date, null, null);
-        if (!roomLog.has(label)) roomLog.set(label, `${ok ? '◎' : '　'} ${label}`);
-        if (!ok || !tset.has(c.date)) continue;
-        const mk = c.disp === 'closed' ? '休' : c.vacant === 'vacant' ? '○' : c.vacant === 'some' ? '△' : '×';
-        marks.set(mk, (marks.get(mk) || 0) + 1);
-        if (config.notifyMarks.includes(mk) && c.disp !== 'closed') open.push({ label, area: null, cap: null, date: c.date, time: config.times[zone], usual: true });
+  for (const re of config.purposes) {
+    const site = new H.Site(config.base);
+    const home = dec(await site.req('Home'));
+    if (DEBUG && re === config.purposes[0]) console.log(`利用目的の一覧: ${[...new Set([...home.matchAll(/"PurposeName":"([^"]+)"/g)].map((m) => m[1]))].join('、')}`);
+    if (!(await openPurpose(re, home, site))) continue;
+    // 1週間ずつ（日曜は前の土曜から）×午前・午後・夜間
+    const done = new Set();
+    for (const st of starts) {
+      if (done.has(st)) continue;
+      for (const [tz, zone] of [[1, '午前'], [2, '午後'], [3, '夜間']]) {
+        for (const c of await H.weekH(site, st, tz)) {
+          done.add(c.date);
+          const label = `${c.facility ? `${c.facility} ` : ''}${c.room}`.trim();
+          if (L.badRoom(label) || config.excludeRoomWords.some((w) => L.norm(label).includes(L.norm(w)))) continue;
+          const ok = roomOk(null, config.roomFilter) || Y.searchHit(G, c.date, null, c.cap);
+          if (!roomLog.has(label)) roomLog.set(label, `${ok ? '◎' : '　'} ${label}（${c.cap ? `${c.cap}名` : '定員不明'}）`);
+          if (!ok || !tset.has(c.date)) continue;
+          const k = `${c.date}|${label}|${zone}`;
+          if (seen.has(k)) continue;
+          seen.add(k);
+          const mk = c.disp === 'closed' ? '休' : c.vacant === 'vacant' ? '○' : c.vacant === 'some' ? '△' : '×';
+          marks.set(mk, (marks.get(mk) || 0) + 1);
+          if (config.notifyMarks.includes(mk)) open.push({ label, area: null, cap: c.cap, date: c.date, time: config.times[zone], usual: true });
+        }
       }
     }
   }
@@ -106,7 +115,6 @@ async function scan(dates, G) {
   console.log(`部屋: ${roomLog.size} / 表のしるし: ${[...marks].map(([k, v]) => `${k}×${v}`).join(' ')} / 通信 ${(H.used() / 1e6).toFixed(1)}MB`);
   return open;
 }
-
 async function main() {
   if (process.env.TEST_NOTIFY === '1') { await line(`✅ ${NAME} 空き監視のテスト通知です`); return; }
   const hour = L.jstHour();
