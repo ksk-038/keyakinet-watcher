@@ -38,6 +38,12 @@ const MAX_SELECT = 10;
 
 // YANAGIBAのまだ取れていない平日がある期間だけ、平日用の施設（weekdayFacilities）も見る
 //   施設が多いと表の表示が重くて止まるので、平日用の施設は15施設ずつに分けて見る
+// 予約サイトの部屋名をシートと合わせる：後ろの広さ（「(667㎡)」「全面364.00㎡」）と定員を外し、部屋名が施設名と同じなら「体育館」にする
+const setaPlace = (fac, room) => {
+  let r = String(room).replace(/[(（]定員\d+[)）]/, '').replace(/\s*[（(]?[^\s（(]*?[\d.,]+㎡[)）]?\s*$/, '').replace(/\s+/g, ' ').trim();
+  if (L.norm(r) === L.norm(fac)) r = '体育館';
+  return `${fac} ${r}`;
+};
 const WD_ONLY = new Set((config.weekdayFacilities || []).filter((f) => !config.facilities.includes(f)));
 function facilityGroups(start, until, G) {
   const inWin = (d) => d >= start && (!until || d < until);
@@ -89,7 +95,7 @@ async function readGrids(browser, wins, facilities, targets, G) {
     for (let i = 0; i < wins.length; i++) {
       const w = wins[i];
       const cells = await loadGrid(page, w.start, cfg, w.span, i === 0);
-      for (const c of cells) Y.saw('世田谷区', `${c.facility} ${String(c.room).replace(/[(（]定員\d+[)）]/, '').trim()}`);
+      for (const c of cells) Y.saw('世田谷区', setaPlace(c.facility, c.room));
       const picks = cells.filter(
         (c) => c.date >= w.start && (!w.until || c.date < w.until) && targets.has(c.date) &&
           config.notifyMarks.includes(L.markOf(c.sym)) && (usualOk(c, G) || searchOk(c, G)),
@@ -211,7 +217,7 @@ async function main() {
     await browser.close();
   }
 
-  const placed = open.map((s) => ({ ...s, place: `${s.facility} ${s.room.replace(/[(（]定員\d+[)）]/, '').trim()}` }));
+  const placed = open.map((s) => ({ ...s, place: setaPlace(s.facility, s.room) }));
   await Y.report(G, { site: 'setagaya', ward: '世田谷区', url: 'https://setagaya.keyakinet.net/Web/Home/WgR_ModeSelect', stateDir: 'state' }, placed);
   // LINE: アプリのお知らせと同じ範囲（まだ取れていない日の練習の時間に重なる空き・空き検索に当てはまる空き）
   // 予約サイトで○でも、先着予約がまだ始まっていない空きは送らない（始まったら送る）
