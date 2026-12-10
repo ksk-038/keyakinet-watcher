@@ -370,7 +370,7 @@ export async function sheetOnly(ward, slots) {
   if (none.size) console.log(`部屋の照合（${ward}）シートにない部屋: ${JSON.stringify([...none])}`);
   if (ng.size) console.log(`部屋の照合（${ward}）シートで利用不可の部屋: ${JSON.stringify([...ng])}`);
   // シートで使える部屋のうち、今回の空きに一度も出てこなかった広い部屋（予約で埋まっているだけのことも多い。名前のずれ・見張りの対象外を見つけるため）
-  const big = OSAKA_WARDS.includes(ward) ? 70 : 100;
+  const big = 40; // 空き検索は40㎡から探せるので、40㎡以上か広さ不明の部屋を確かめる
   const unseen = (await unseenFor(ward, slots.map((s) => s.place), big));
   if (unseen.length) console.log(`部屋の照合（${ward}）シートで使える${big}㎡以上か広さ不明の部屋のうち、今回の空きに出てこなかった部屋: ${JSON.stringify(unseen)}`);
   if (process.env.SHEET_ONLY === '0') return;
