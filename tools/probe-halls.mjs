@@ -27,14 +27,10 @@ try {
     const cells = await p.evaluate(() => [...document.querySelectorAll('table td')].map((c) => c.outerHTML.replace(/\s+/g, ' ')).filter((h) => /href|onclick|○|△|×|抽選|-/.test(h)).slice(0, 14));
     console.log(cells.join('\n').slice(0, 3000));
   }
-  const link = await p.evaluate(() => [...document.querySelectorAll('table td a')].map((a) => a.getAttribute('href') || a.getAttribute('onclick')).filter(Boolean));
-  console.log('LINKS', link.slice(0, 10).join('\n'));
-  if (link[0]) {
-    const l = link[0];
-    if (/^index|^\?/.test(l)) await p.goto(new URL(l, 'https://shisetsu-yoyaku-sagamihara.jp/').href, { waitUntil: 'load' }); else await p.evaluate(l.replace(/return false;?/g, ''));
-    await p.waitForLoadState('load').catch(() => {}); await p.waitForTimeout(2500);
-    console.log('DAY', p.url(), (await p.evaluate(() => document.body.innerText.replace(/\s+/g, ' '))).slice(0, 1500));
-    console.log('DAYHTML', (await p.evaluate(() => [...document.querySelectorAll('table')].map((t) => t.outerHTML.replace(/\s+/g, ' ')).join('\n'))).slice(0, 3000));
+  for (const d of ['20271127', '20271201', '20271120']) {
+    await p.goto(`https://shisetsu-yoyaku-sagamihara.jp/index.php?op=daily&UseDate=${d}`, { waitUntil: 'load' }); await p.waitForTimeout(2000);
+    console.log('\nDAY', d, p.url(), (await p.evaluate(() => document.body.innerText.replace(/\s+/g, ' '))).slice(0, 900));
+    console.log('ROWS', (await p.evaluate(() => [...document.querySelectorAll('table tr')].map((r) => [...r.cells].map((c) => (c.innerText.trim() || [...c.querySelectorAll('img')].map((i) => i.alt || i.title).join('/')).replace(/\s+/g, ' ')).join(' | ')))).slice(0, 25).join('\n'));
   }
 } catch (e) { console.log('SAGA ERR', e.message.slice(0, 300)); }
 await b.close();
