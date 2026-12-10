@@ -696,11 +696,58 @@ async function readStagia(hall, dates) {
   }
 }
 
-export const READERS = { 'p-kashikan': readPkashikan, eprs: readEprs, oec: readOec, uguisu: readUguisu, karuku: readKaruku, olympic: readOlympic, pf489: readPf489, aserv: readAserv, fureai: readFureai, rikuu: readRikuu, rsvpath: readRsvPath, stagia: readStagia };
+
+// 相模原市文化・産業施設予約システム（相模女子大学グリーンホールなど）
+async function readSagami(hall, dates) {
+  const { chromium } = await import('playwright');
+  const browser = await chromium.launch();
+  try {
+    const p = await browser.newPage({ locale: 'ja-JP' });
+    p.on('dialog', (d) => d.accept().catch(() => {}));
+    const settle = async () => { await p.waitForLoadState('load').catch(() => {}); await p.waitForTimeout(1200); };
+    // 画面の文字（施設名・部屋名）で onclick を探して押す
+    const clickText = async (re) => {
+      const js = await p.evaluate((src) => {
+        const el = [...document.querySelectorAll('[onclick]')].find((e) => new RegExp(src).test((e.innerText || '').replace(/\s+/g, ' ').trim()));
+        return el && el.getAttribute('onclick').replace(/return false;?/g, '');
+      }, re);
+      if (!js) throw new Error(`「${re}」が画面にありません`);
+      await p.evaluate((c) => setTimeout(() => (0, eval)(c), 0), js);
+      await settle();
+    };
+    await p.goto(hall.top, { waitUntil: 'load' });
+    await settle();
+    await p.evaluate(() => gotoPage('sentaku', '', '')); await settle();
+    await p.evaluate(() => gotoPage('shisetsu', '', '')); await settle();
+    await clickText(hall.facility);
+    await clickText(hall.room);
+    const out = [];
+    for (const d of dates) {
+      await p.goto(new URL(`index.php?op=daily&UseDate=${d.replace(/-/g, '')}`, hall.top).href, { waitUntil: 'load' });
+      await p.waitForTimeout(800);
+      const rows = await p.evaluate(() => [...document.querySelectorAll('table tr')].map((r) => [...r.cells].map((c) => c.innerText.replace(/\s+/g, ''))));
+      const head = rows.findIndex((r) => /^9:00/.test(r[0] || ''));
+      if (head < 0) throw new Error(`${d} の時間帯の表が見つかりません`);
+      const marks = rows[head + 1] || [];
+      if (DEBUG) console.log(`  ${d}: ${rows[head].slice(0, 3).join(' ')} → ${marks.slice(0, 3).join(' ')}`);
+      const slots = {};
+      ['午前', '午後', '夜間'].forEach((k, i) => {
+        const t = marks[i] || '';
+        slots[k] = { free: t === '○', mark: t === '○' ? '○' : t === '×' ? '×' : '-' };
+      });
+      out.push({ date: d, slots });
+    }
+    return out;
+  } finally {
+    await browser.close();
+  }
+}
+
+export const READERS = { 'p-kashikan': readPkashikan, eprs: readEprs, oec: readOec, uguisu: readUguisu, karuku: readKaruku, olympic: readOlympic, pf489: readPf489, aserv: readAserv, fureai: readFureai, rikuu: readRikuu, rsvpath: readRsvPath, stagia: readStagia, sagami: readSagami };
 
 // その日に取れる組み合わせ（例: ["午前＋午後", "午後"]）
-export function okCombos(date, slots, combos) {
-  return (combos[L.weekday(date)] || []).filter((c) => c.every((s) => slots[s]?.free)).map((c) => c.join('＋'));
+export function okCombos(date, slots, combos, dayType) {
+  return (combos[(dayType || {})[date] || L.weekday(date)] || []).filter((c) => c.every((s) => slots[s]?.free)).map((c) => c.join('＋'));
 }
 
 async function main() {
@@ -717,7 +764,9 @@ async function main() {
   const news = [];
   const table = [];
   const errors = [];
-  for (const hall of config.halls) {
+  // 動作確認で一部のホールだけ読みたい時は HALLS_ONLY に名前の一部（正規表現）を入れる
+  const only = process.env.HALLS_ONLY ? new RegExp(process.env.HALLS_ONLY) : null;
+  for (const hall of config.halls.filter((h) => !only || only.test(`${h.city} ${h.name}`))) {
     console.log(`▶ ${hall.city} ${hall.name}`);
     const jstHour = (new Date().getUTCHours() + 9) % 24;
     if ((hall.openFrom != null && jstHour < hall.openFrom) || (hall.openUntil != null && jstHour >= hall.openUntil)) {
@@ -732,7 +781,7 @@ async function main() {
         return READERS[hall.platform](hall, dates);
       });
       for (const r of res) {
-        const combos = okCombos(r.date, r.slots, config.combos);
+        const combos = okCombos(r.date, r.slots, config.combos, config.dayType);
         table.push({ hall: `${hall.city} ${hall.name}`, date: r.date, slots: Object.fromEntries(Object.entries(r.slots).map(([k, v]) => [k, v.mark])), combos, url: hall.base || hall.top, cal: hall.cal || hall.name.split(' ')[0] });
         console.log(`  ${L.label(r.date)} ${Object.entries(r.slots).map(([k, v]) => `${k}${v.mark}`).join(' ')}${combos.length ? ` → 取れる: ${combos.join('・')}` : ''}`);
         for (const c of combos) {
