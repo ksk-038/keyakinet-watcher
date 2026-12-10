@@ -147,6 +147,7 @@ async function scanWindow(browser, start, until, targets, cache, G) {
       const now = new Date().toISOString();
       for (const c of check) cache[c.key] = { sym: c.sym, at: now, slots: [] };
       for (const r of raw) {
+      Y.saw('文京区', `${r.facility} ${String(r.room).replace(/[«≪《].*$/, '').trim()}`);
         const date = L.parseJpDate(r.dateText);
         if (!date || !targets.has(date) || !(config.slotMarks || ['○']).includes(markOf(r.sym))) continue;
         const slot = { facility: r.facility, room: r.room, cap: r.cap, date, time: L.fmtTime(r.time) || '時間帯不明' };
@@ -191,6 +192,7 @@ async function scanHttp(dates, targets, cache, G) {
     const now = new Date().toISOString();
     for (const c of check) cache[c.key] = { sym: c.sym, at: now, slots: [] };
     for (const r of raw) {
+      Y.saw('文京区', `${r.facility} ${String(r.room).replace(/[«≪《].*$/, '').trim()}`);
       if (DEBUG_SLOTS) console.log(`    ${r.date} ${r.facility} ${r.room.slice(0, 12)} ${r.time} [${r.status}]`);
       if (!targets.has(r.date) || !(config.slotMarks || ['○']).includes(SYM[r.status] || '')) continue;
       const slot = { facility: r.facility, room: r.room, cap: r.cap, date: r.date, time: L.fmtTime(r.time) || '時間帯不明' };

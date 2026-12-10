@@ -369,7 +369,7 @@ export async function sheetOnly(ward, slots) {
   // シートで使える部屋なのに、予約サイトで一度も見ていない部屋（その監視が見ていない利用目的・施設にある部屋）
   if (SAW.get(ward)?.size) {
     const miss = await unscannedFor(ward, SAW.get(ward), 40);
-    console.log(`部屋の照合（${ward}）予約サイトで見た部屋: ${SAW.get(ward).size}`);
+    console.log(`部屋の照合（${ward}）予約サイトで見た部屋: ${SAW.get(ward).size}${process.env.DEBUG === '1' ? ` ${JSON.stringify([...SAW.get(ward)])}` : ''}`);
     if (miss.length) console.log(`部屋の照合（${ward}）シートで使える40㎡以上か広さ不明の部屋のうち、この監視が予約サイトで一度も見ていない部屋: ${JSON.stringify(miss)}`);
   }
   if (!slots?.length) return;
