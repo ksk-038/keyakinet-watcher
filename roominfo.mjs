@@ -146,6 +146,15 @@ export async function unseenFor(ward, places, minArea = 0) {
   return list.filter((r) => !r.ng && !seen.has(r) && (r.area == null || r.area >= minArea)).map((r) => `${r.fac} ${r.room}${r.area ? `（${r.area}㎡）` : ''}`);
 }
 
+/** シートで「使える」なのに、予約サイトで一度も見ていない部屋（利用目的や施設の選び方から外れて、そもそも見張れていない部屋を見つけるため） */
+export async function unscannedFor(ward, places, minArea = 0) {
+  const list = await load(ward);
+  if (!list) return [];
+  const find = finder(list);
+  const seen = new Set([...places].flatMap((p) => find(p)));
+  return list.filter((r) => !r.ng && !seen.has(r) && (r.area == null || r.area >= minArea)).map((r) => `${r.fac} ${r.room}${r.area ? `（${r.area}㎡）` : ''}`);
+}
+
 /** 確かめ用：その区・市の部屋の表をそのまま返す */
 export const sheetRows = (ward) => load(ward);
 export const sheetWards = Object.keys(TABS);

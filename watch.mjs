@@ -89,6 +89,7 @@ async function readGrids(browser, wins, facilities, targets, G) {
     for (let i = 0; i < wins.length; i++) {
       const w = wins[i];
       const cells = await loadGrid(page, w.start, cfg, w.span, i === 0);
+      for (const c of cells) Y.saw('世田谷区', `${c.facility} ${String(c.room).replace(/[(（]定員\d+[)）]/, '').trim()}`);
       const picks = cells.filter(
         (c) => c.date >= w.start && (!w.until || c.date < w.until) && targets.has(c.date) &&
           config.notifyMarks.includes(L.markOf(c.sym)) && (usualOk(c, G) || searchOk(c, G)),

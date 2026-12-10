@@ -155,6 +155,7 @@ async function scan(browser, dates, G, today) {
       if (DEBUG) console.log(`${L.label(ds[0])}〜${L.label(ds.at(-1))}: ${cells.filter((c) => c.free).length}コマ空き`);
       for (const c of cells) {
         rooms.add(c.label);
+        Y.saw(NAME, c.label);
         if (!slots.has(c.slot.normalize('NFKC')) || !c.free || !tset.has(c.date)) continue;
         const k = `${c.date}|${c.label}|${c.time}`;
         if (seen.has(k)) continue;

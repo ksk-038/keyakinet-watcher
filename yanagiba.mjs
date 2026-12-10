@@ -7,7 +7,7 @@ import fs from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import * as L from './lib.mjs';
-import { roomInfoFor, roomStatusFor, unseenFor } from './roominfo.mjs';
+import { roomInfoFor, roomStatusFor, unseenFor, unscannedFor } from './roominfo.mjs';
 
 const URL = 'https://jskulzunyckseeokgzax.supabase.co';
 // アプリにも入っている公開用の鍵（これだけでは何も読み書きできない。合言葉とセットで使う）
@@ -362,7 +362,16 @@ export function firstLook(s, G, ward, all = null) {
 // シートで「使える」にしている部屋だけを残す（slots をその場で減らす。このあとの LINE の判定も同じ配列を使うため）
 //   シートにない部屋も外す（ログに出すので、シートに足す）。SHEET_ONLY が '0' のときは外さず、ログに出すだけ
 const OSAKA_WARDS = ['大阪市', '寝屋川市', '守口市', '門真市', '堺市', '吹田市'];
+// 予約サイトで実際に見た部屋（空いていなくても）。区・市ごと。sheetOnly でシートと突き合わせる
+const SAW = new Map();
+export const saw = (ward, place) => { if (!place) return; if (!SAW.has(ward)) SAW.set(ward, new Set()); SAW.get(ward).add(String(place).replace(/\s+/g, ' ').trim()); };
 export async function sheetOnly(ward, slots) {
+  // シートで使える部屋なのに、予約サイトで一度も見ていない部屋（その監視が見ていない利用目的・施設にある部屋）
+  if (SAW.get(ward)?.size) {
+    const miss = await unscannedFor(ward, SAW.get(ward), 40);
+    console.log(`部屋の照合（${ward}）予約サイトで見た部屋: ${SAW.get(ward).size}`);
+    if (miss.length) console.log(`部屋の照合（${ward}）シートで使える40㎡以上か広さ不明の部屋のうち、この監視が予約サイトで一度も見ていない部屋: ${JSON.stringify(miss)}`);
+  }
   if (!slots?.length) return;
   const st = await roomStatusFor(ward);
   const none = new Set(); const ng = new Set();

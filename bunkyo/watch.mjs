@@ -126,6 +126,7 @@ async function scanWindow(browser, start, until, targets, cache, G) {
   const { ctx, page } = await newPage(browser);
   try {
     const cells = await loadGrid(page, start, cfg);
+    for (const c of cells) Y.saw('文京区', `${c.facility} ${String(c.room).replace(/[«≪《].*$/, '').trim()}`);
     const picks = cells.filter(
       (c) => c.date >= start && (!until || c.date < until) && targets.has(c.date) &&
         config.notifyMarks.includes(markOf(c.sym)) && (usualOk(c, G) || searchOk(c, G)),
@@ -177,6 +178,7 @@ async function scanHttp(dates, targets, cache, G) {
   for (const date of dates) {
     const { cells } = await H.day(site, date);
     const all = cells.map((x) => ({ ...x, sym: SYM[x.status] || x.status, date, key: `${x.facility}|${x.room}|${date}` }));
+    for (const c of all) Y.saw('文京区', `${c.facility} ${String(c.room).replace(/[«≪《].*$/, '').trim()}`);
     const picks = all.filter((c) => !(config.roomFilter.excludeRoomWords || []).some((w) => L.norm(c.room).includes(w)) && config.notifyMarks.includes(markOf(c.sym)) && (usualOk(c, G) || searchOk(c, G)));
     const prio = (c) => { const h = cache[c.key]; return !h || h.sym !== c.sym ? 0 : Date.parse(h.at); };
     picks.sort((a, b) => prio(a) - prio(b));

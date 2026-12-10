@@ -132,6 +132,7 @@ async function scan(browser, targets, G) {
           const ok = usual || Y.searchHit(G, c.date, area, cap ?? null);
           if (!hitBy.has(label)) hitBy.set(label, new Set());
           hitBy.get(label).add(`${s.category} → ${s.genre}`);
+          Y.saw(NAME, label);
           if (!roomLog.has(label)) roomLog.set(label, `${ok ? '◎' : '　'} ${label}（${cap ?? '定員不明'}${cap ? '名' : ''}${area ? ` ${area}㎡` : ''}）`);
           if (!ok || !tset.has(c.date)) continue;
           const time = L.fmtTime(c.time);

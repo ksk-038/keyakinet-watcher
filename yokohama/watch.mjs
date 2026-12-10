@@ -99,6 +99,7 @@ async function scan(dates, G) {
           const label = `${c.facility ? `${c.facility} ` : ''}${c.room}`.trim();
           if (L.badRoom(label) || config.excludeRoomWords.some((w) => L.norm(label).includes(L.norm(w)))) continue;
           const ok = roomOk(null, config.roomFilter) || Y.searchHit(G, c.date, null, c.cap);
+          Y.saw(NAME, label);
           if (!roomLog.has(label)) roomLog.set(label, `${ok ? '◎' : '　'} ${label}（${c.cap ? `${c.cap}名` : '定員不明'}）`);
           if (!ok || !tset.has(c.date)) continue;
           const k = `${c.date}|${label}|${zone}`;

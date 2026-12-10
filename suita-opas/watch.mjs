@@ -161,6 +161,7 @@ async function scan(browser, dates, G, today) {
           // 外の施設（グラウンド）と畳の部屋は外す
           if (L.badRoom(c.label) || (config.excludeRoomWords || []).some((w) => L.norm(c.label).includes(L.norm(w)))) continue;
           rooms.add(c.label);
+          Y.saw(NAME, c.label);
           if ((slots.size && !slots.has(c.slot.normalize('NFKC'))) || !c.free || !tset.has(c.date)) continue;
           const k = `${c.date}|${c.label}|${c.time}`;
           if (seen.has(k)) continue;
