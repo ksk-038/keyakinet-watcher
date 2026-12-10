@@ -2,16 +2,13 @@ import { chromium } from 'playwright';
 const b = await chromium.launch();
 const p = await b.newPage({ locale: 'ja-JP' });
 p.on('dialog', (d) => { console.log('DIALOG', d.message()); d.accept().catch(() => {}); });
-const show = async (t) => {
-  console.log(`\n### ${t} ${p.url()} turnstile=${!!(await p.$('.cf-turnstile, iframe[src*="challenges.cloudflare"], script[src*="turnstile"], iframe[src*="recaptcha"]'))}\n${(await p.evaluate(() => document.body.innerText.replace(/\s+/g, ' '))).slice(0, 1500)}`);
-  console.log('F\n' + (await p.evaluate(() => [...document.querySelectorAll('input,select,button,a')].filter((e) => e.type !== 'hidden' && e.offsetParent).map((e) => `${e.tagName}:${e.type || ''}:${e.name || ''}:${e.id}:${(e.value || e.innerText || '').replace(/\s+/g, ' ').slice(0, 30)}:${(e.getAttribute('href') || e.getAttribute('onclick') || '').slice(0, 80)}`))).slice(0, 60).join('\n'));
-};
+const calls = () => p.evaluate(() => [...document.querySelectorAll('[onclick],a[href^="javascript"]')].map((e) => `${(e.innerText || e.value || e.alt || e.title || '').replace(/\s+/g, ' ').trim().slice(0, 30)} => ${(e.getAttribute('onclick') || e.getAttribute('href')).slice(0, 120)}`));
+const show = async (t) => { console.log(`\n### ${t} ${p.url()}\n${(await p.evaluate(() => document.body.innerText.replace(/\s+/g, ' '))).slice(0, 1200)}`); console.log('CALLS\n' + (await calls()).slice(0, 50).join('\n')); console.log('SEL', JSON.stringify(await p.evaluate(() => [...document.querySelectorAll('select')].map((s) => ({ n: s.name || s.id, o: [...s.options].map((o) => o.text.trim()).slice(0, 40) }))))); };
 try {
-  await p.goto('https://shisetsu-yoyaku-sagamihara.jp/', { waitUntil: 'load', timeout: 60000 }); await p.waitForTimeout(3000);
+  await p.goto('https://shisetsu-yoyaku-sagamihara.jp/', { waitUntil: 'load', timeout: 60000 }); await p.waitForTimeout(2000);
   await show('TOP');
-  const l = p.locator('a,button,input').filter({ hasText: /空き|施設を探す|空き状況/ });
-  console.log('cands', await l.allInnerTexts().catch(() => []));
-  if (await l.count()) { await l.first().click(); await p.waitForLoadState('load').catch(() => {}); await p.waitForTimeout(3000); await show('NEXT'); }
-  console.log('HALLTEXT', (await p.content()).match(/.{0,80}(グリーンホール|文化会館).{0,80}/g)?.slice(0, 8).join('\n'));
+  const c = (await calls()).find((x) => /空き|施設|検索/.test(x));
+  console.log('PICK', c);
+  if (c) { await p.evaluate(c.split(' => ')[1].replace(/^javascript:/i, '')); await p.waitForLoadState('load').catch(() => {}); await p.waitForTimeout(3000); await show('NEXT'); }
 } catch (e) { console.log('SAGA ERR', e.message.slice(0, 300)); }
 await b.close();
