@@ -717,7 +717,9 @@ async function main() {
   const news = [];
   const table = [];
   const errors = [];
-  for (const hall of config.halls) {
+  // 動作確認で一部のホールだけ読みたい時は HALLS_ONLY に名前の一部（正規表現）を入れる
+  const only = process.env.HALLS_ONLY ? new RegExp(process.env.HALLS_ONLY) : null;
+  for (const hall of config.halls.filter((h) => !only || only.test(`${h.city} ${h.name}`))) {
     console.log(`▶ ${hall.city} ${hall.name}`);
     const jstHour = (new Date().getUTCHours() + 9) % 24;
     if ((hall.openFrom != null && jstHour < hall.openFrom) || (hall.openUntil != null && jstHour >= hall.openUntil)) {

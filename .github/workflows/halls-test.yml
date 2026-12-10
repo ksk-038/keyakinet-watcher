@@ -22,4 +22,5 @@ jobs:
         env:
           DEBUG: "1"
           FORCE: "1"
+          HALLS_ONLY: "相模原"
           YANAGIBA_SECRET: ${{ secrets.YANAGIBA_SECRET }}
