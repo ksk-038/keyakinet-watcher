@@ -124,6 +124,7 @@ async function scan(browser, targets, G) {
           // 表に出た施設と、ページを切り替える押しボタン（施設が多いと表が何ページかに分かれることがある）
           const nav = await page.evaluate(() => [...document.querySelectorAll('a, img, input[type=button], input[type=image]')].map((e) => (e.alt || e.value || e.textContent || '').trim()).filter((t) => /次|前|ページ/.test(t) && t.length < 30));
           console.log(`  表に出た施設: ${[...new Set(cells.map((c) => c.building))].join('・')} / 切り替え: ${[...new Set(nav)].join('・') || 'なし'}`);
+          if (DEBUG) for (const b of new Set(cells.map((c) => c.building))) console.log(`    ${b}: ${[...new Set(cells.filter((c) => c.building === b).map((c) => c.room))].join('・')}`);
         }
         const dates = [...new Set(cells.map((c) => c.date).filter(Boolean))].sort();
         console.log(`【${s.category} → ${s.genre}】${n}部屋を選択 / ${start}〜 表示: ${dates.map(L.label).join(' ')}`);
