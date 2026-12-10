@@ -98,7 +98,7 @@ async function pf489(base) {
     const b1 = p1.at(-1)?.body || '';
     const ps = options(b1, 'slPurpose2');
     if (!ps.length) console.log(`  （小分類が読めない: 画面${p1.length}枚 / ${(b1.match(/<select[^>]*>/g) || []).join(' ')} / ${b1.replace(/\s+/g, ' ').slice(b1.indexOf('slPurpose2') - 50, b1.indexOf('slPurpose2') + 400)}）`);
-    console.log(`【${c.t}】${ps.map((p) => p.t).join(' / ')}`);
+    console.log(`【${c.t}（${c.v}）】${ps.map((p) => `${p.t}（${p.v}）`).join(' / ')}`);
     for (const p of ps) {
       const label = `${c.t} → ${p.t}`;
       try {
