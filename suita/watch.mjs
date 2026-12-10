@@ -120,6 +120,11 @@ async function scan(browser, targets, G) {
       while (start && pages++ < 10) {
         await S.show(page, start, weekdays);
         const cells = await S.read(page, start);
+        if (pages === 1) {
+          // 表に出た施設と、ページを切り替える押しボタン（施設が多いと表が何ページかに分かれることがある）
+          const nav = await page.evaluate(() => [...document.querySelectorAll('a, img, input[type=button], input[type=image]')].map((e) => (e.alt || e.value || e.textContent || '').trim()).filter((t) => /次|前|ページ/.test(t) && t.length < 30));
+          console.log(`  表に出た施設: ${[...new Set(cells.map((c) => c.building))].join('・')} / 切り替え: ${[...new Set(nav)].join('・') || 'なし'}`);
+        }
         const dates = [...new Set(cells.map((c) => c.date).filter(Boolean))].sort();
         console.log(`【${s.category} → ${s.genre}】${n}部屋を選択 / ${start}〜 表示: ${dates.map(L.label).join(' ')}`);
         if (!dates.length) break;
