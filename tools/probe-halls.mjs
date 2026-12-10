@@ -21,10 +21,20 @@ try {
     return true;
   };
   (await step(/グリーンホール/, 'GH')) && (await step(/1,240/, 'MAIN'));
-  const html = await p.content();
-  console.log('NAV', [...html.matchAll(/<a[^>]*>(?:\s|<[^>]+>)*(\d+月|令和[^<]*月|次|前)[\s\S]{0,40}?<\/a>/g)].map((m) => m[0].replace(/\s+/g, ' ').slice(0, 200)).slice(0, 10).join('\n'));
-  console.log('DAYS', [...html.matchAll(/<(td|a)[^>]*(onclick|href)="[^"]*"[^>]*>[\s\S]{0,80}?<\/(td|a)>/g)].map((m) => m[0].replace(/\s+/g, ' ').slice(0, 200)).slice(0, 12).join('\n'));
-  console.log('SCRIPTS', [...html.matchAll(/function (\w+)\(([^)]*)\)/g)].map((m) => `${m[1]}(${m[2]})`).join(' '));
-  console.log('TABLE', (await p.evaluate(() => [...document.querySelectorAll('table tr')].map((r) => [...r.cells].map((c) => (c.innerText.trim() || [...c.querySelectorAll('img')].map((i) => i.alt || i.title).join('/')).replace(/\s+/g, ' ')).join(' | ')))).slice(0, 30).join('\n'));
+  for (const ym of ['202711', '202712']) {
+    await p.goto(`https://shisetsu-yoyaku-sagamihara.jp/index.php?op=monthly&UseYM=${ym}`, { waitUntil: 'load' }); await p.waitForTimeout(2000);
+    console.log('\nMONTH', ym, (await p.evaluate(() => document.body.innerText.replace(/\s+/g, ' '))).match(/令和.{0,20}月/)?.[0]);
+    const cells = await p.evaluate(() => [...document.querySelectorAll('table td')].map((c) => c.outerHTML.replace(/\s+/g, ' ')).filter((h) => /href|onclick|○|△|×|抽選|-/.test(h)).slice(0, 14));
+    console.log(cells.join('\n').slice(0, 3000));
+  }
+  const link = await p.evaluate(() => [...document.querySelectorAll('table td a')].map((a) => a.getAttribute('href') || a.getAttribute('onclick')).filter(Boolean));
+  console.log('LINKS', link.slice(0, 10).join('\n'));
+  if (link[0]) {
+    const l = link[0];
+    if (/^index|^\?/.test(l)) await p.goto(new URL(l, 'https://shisetsu-yoyaku-sagamihara.jp/').href, { waitUntil: 'load' }); else await p.evaluate(l.replace(/return false;?/g, ''));
+    await p.waitForLoadState('load').catch(() => {}); await p.waitForTimeout(2500);
+    console.log('DAY', p.url(), (await p.evaluate(() => document.body.innerText.replace(/\s+/g, ' '))).slice(0, 1500));
+    console.log('DAYHTML', (await p.evaluate(() => [...document.querySelectorAll('table')].map((t) => t.outerHTML.replace(/\s+/g, ' ')).join('\n'))).slice(0, 3000));
+  }
 } catch (e) { console.log('SAGA ERR', e.message.slice(0, 300)); }
 await b.close();
