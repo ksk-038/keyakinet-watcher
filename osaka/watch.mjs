@@ -135,8 +135,9 @@ const MISSING = new Set();
 export function slotsOf(facName, scd, rooms, want) {
   const out = [];
   for (const rm of rooms) {
-    if (SKIP_KINDS.includes(rm.roomkindCd)) continue;
     const sh = sheetRoom(facName, rm.roomName, num(rm.hirosa));
+    // 和室・調理室・控室の種類の部屋は外す。ただし練習場所調査シートで「使える」部屋（港区民センターの松竹など）は見る
+    if (SKIP_KINDS.includes(rm.roomkindCd) && sh?.ok !== true) continue;
     // ダンスができる部屋だけ：練習場所調査シート(大阪市)で「利用可」が「可」の部屋。シートにない部屋は外す（ログに出すので、シートに足せば見張る）
     if (!sh) { MISSING.add(`${facLabel(facName)} ${L.norm(rm.roomName)}（${rm.hirosa || '広さ不明'}）`); continue; }
     Y.saw(NAME, `${facLabel(facName)} ${L.norm(rm.roomName)}`);

@@ -75,6 +75,7 @@ async function scan(dates) {
     const miss = dates.filter((d) => !seen.has(d));
     if (miss.length && DEBUG) console.log(`  ${b.name}: ページにない日 ${miss.join(' ')}`);
     for (const c of cells) { const r0 = b.rooms.find((x) => x.m.test(c.room)); if (r0) Y.saw(NAME, `${b.name} ${r0.room}`); }
+    console.log(`${b.name}の表にある部屋: ${[...new Set(cells.map((c) => c.room))].join('・')}`);
     for (const c of cells) {
       if (!want.has(c.date) || !TIMES[c.kubun] || !['○', '△'].includes(c.sym)) continue;
       const r = b.rooms.find((x) => x.m.test(c.room));
