@@ -699,8 +699,8 @@ async function readStagia(hall, dates) {
 export const READERS = { 'p-kashikan': readPkashikan, eprs: readEprs, oec: readOec, uguisu: readUguisu, karuku: readKaruku, olympic: readOlympic, pf489: readPf489, aserv: readAserv, fureai: readFureai, rikuu: readRikuu, rsvpath: readRsvPath, stagia: readStagia };
 
 // その日に取れる組み合わせ（例: ["午前＋午後", "午後"]）
-export function okCombos(date, slots, combos) {
-  return (combos[L.weekday(date)] || []).filter((c) => c.every((s) => slots[s]?.free)).map((c) => c.join('＋'));
+export function okCombos(date, slots, combos, dayType) {
+  return (combos[(dayType || {})[date] || L.weekday(date)] || []).filter((c) => c.every((s) => slots[s]?.free)).map((c) => c.join('＋'));
 }
 
 async function main() {
@@ -732,7 +732,7 @@ async function main() {
         return READERS[hall.platform](hall, dates);
       });
       for (const r of res) {
-        const combos = okCombos(r.date, r.slots, config.combos);
+        const combos = okCombos(r.date, r.slots, config.combos, config.dayType);
         table.push({ hall: `${hall.city} ${hall.name}`, date: r.date, slots: Object.fromEntries(Object.entries(r.slots).map(([k, v]) => [k, v.mark])), combos, url: hall.base || hall.top, cal: hall.cal || hall.name.split(' ')[0] });
         console.log(`  ${L.label(r.date)} ${Object.entries(r.slots).map(([k, v]) => `${k}${v.mark}`).join(' ')}${combos.length ? ` → 取れる: ${combos.join('・')}` : ''}`);
         for (const c of combos) {
