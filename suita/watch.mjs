@@ -132,7 +132,9 @@ async function scan(browser, targets, G) {
         for (const c of cells) {
           const { name, cap } = splitRoom(c.room);
           const label = display(c.building, name);
-          if (L.badRoom(label) || (config.excludeRoomWords || []).some((w) => L.norm(label).includes(L.norm(w)))) continue;
+          // 外す言葉があっても、keepRoomWords にある部屋（内本町の多目的ホールの半面など、半面でしか借りられない部屋）は見る
+          const keep = (config.keepRoomWords || []).some((w) => L.norm(label).includes(L.norm(w)));
+          if (L.badRoom(label) || (!keep && (config.excludeRoomWords || []).some((w) => L.norm(label).includes(L.norm(w))))) continue;
           // 部屋が多い検索は、名前に決めた言葉がある部屋だけ（小さい会議室を外す）
           if (s.only && !s.only.some((w) => L.norm(label).includes(L.norm(w)))) continue;
           const area = areaOf(label);
