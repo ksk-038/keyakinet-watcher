@@ -20,7 +20,11 @@ try {
     await show(tag);
     return true;
   };
-  (await step(/グリーンホール/, 'GH')) && (await step(/^大ホール/, 'MAIN'));
+  (await step(/グリーンホール/, 'GH')) && (await step(/1,240/, 'MAIN'));
+  const html = await p.content();
+  console.log('NAV', [...html.matchAll(/<a[^>]*>(?:\s|<[^>]+>)*(\d+月|令和[^<]*月|次|前)[\s\S]{0,40}?<\/a>/g)].map((m) => m[0].replace(/\s+/g, ' ').slice(0, 200)).slice(0, 10).join('\n'));
+  console.log('DAYS', [...html.matchAll(/<(td|a)[^>]*(onclick|href)="[^"]*"[^>]*>[\s\S]{0,80}?<\/(td|a)>/g)].map((m) => m[0].replace(/\s+/g, ' ').slice(0, 200)).slice(0, 12).join('\n'));
+  console.log('SCRIPTS', [...html.matchAll(/function (\w+)\(([^)]*)\)/g)].map((m) => `${m[1]}(${m[2]})`).join(' '));
   console.log('TABLE', (await p.evaluate(() => [...document.querySelectorAll('table tr')].map((r) => [...r.cells].map((c) => (c.innerText.trim() || [...c.querySelectorAll('img')].map((i) => i.alt || i.title).join('/')).replace(/\s+/g, ' ')).join(' | ')))).slice(0, 30).join('\n'));
 } catch (e) { console.log('SAGA ERR', e.message.slice(0, 300)); }
 await b.close();
