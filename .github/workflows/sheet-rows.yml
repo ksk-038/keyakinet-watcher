@@ -1,0 +1,13 @@
+name: 施設シートの行番号を調べる（調べもの）
+on:
+  workflow_dispatch:
+jobs:
+  rows:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tools/sheet-rows.mjs

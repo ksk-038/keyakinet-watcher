@@ -155,6 +155,16 @@ export async function unscannedFor(ward, places, minArea = 0) {
   return list.filter((r) => !r.ng && !seen.has(r) && (r.area == null || r.area >= minArea)).map((r) => `${r.fac} ${r.room}${r.area ? `（${r.area}㎡）` : ''}`);
 }
 
+/** 調べもの用：「施設 部屋」の名前ごとに、シートの行番号（1から数える・見出しが1行目）と、今のメモ（J列）を返す */
+export async function sheetRowNumbers(ward, names) {
+  const t = TABS[ward];
+  const res = await fetch(`https://docs.google.com/spreadsheets/d/${t[0]}/export?format=csv&gid=${t[1]}`);
+  const all = parseCsv(await res.text());
+  const list = all.map((r, i) => ({ row: i + 1, fac: r[1] || '', room: r[2] || '', memo: r[9] || '' })).filter((r) => r.fac && r.fac !== '施設名');
+  const find = finder(list);
+  return Object.fromEntries(names.map((n) => [n, find(n).map((r) => ({ row: r.row, fac: r.fac, room: r.room, memo: r.memo }))]));
+}
+
 /** 確かめ用：その区・市の部屋の表をそのまま返す */
 export const sheetRows = (ward) => load(ward);
 export const sheetWards = Object.keys(TABS);
