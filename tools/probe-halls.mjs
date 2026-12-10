@@ -8,10 +8,19 @@ try {
   await p.goto('https://shisetsu-yoyaku-sagamihara.jp/', { waitUntil: 'load', timeout: 60000 }); await p.waitForTimeout(2000);
   await show('TOP');
   const go = async (page) => { await p.evaluate((pg) => gotoPage(pg, '', ''), page); await p.waitForLoadState('load').catch(() => {}); await p.waitForTimeout(3000); };
-  await go('info');
-  console.log('INFO', (await p.evaluate(() => document.body.innerText.replace(/\s+/g, ' '))).match(/.{0,50}グリーンホール.{0,400}/g)?.join('\n'));
-  await p.goto('https://shisetsu-yoyaku-sagamihara.jp/', { waitUntil: 'load' }); await p.waitForTimeout(1500);
   await go('sentaku');
-  await show('SENTAKU');
+  await go('shisetsu');
+  await show('SHISETSU');
+  const step = async (re, tag) => {
+    const c = (await calls()).find((x) => re.test(x.split(' => ')[0]));
+    console.log('PICK', tag, c);
+    if (!c) return false;
+    await p.evaluate(c.split(' => ')[1].replace(/^javascript:/i, '').replace(/return false;?/g, ''));
+    await p.waitForLoadState('load').catch(() => {}); await p.waitForTimeout(3000);
+    await show(tag);
+    return true;
+  };
+  (await step(/グリーンホール/, 'GH')) && (await step(/^大ホール/, 'MAIN'));
+  console.log('TABLE', (await p.evaluate(() => [...document.querySelectorAll('table tr')].map((r) => [...r.cells].map((c) => (c.innerText.trim() || [...c.querySelectorAll('img')].map((i) => i.alt || i.title).join('/')).replace(/\s+/g, ' ')).join(' | ')))).slice(0, 30).join('\n'));
 } catch (e) { console.log('SAGA ERR', e.message.slice(0, 300)); }
 await b.close();
