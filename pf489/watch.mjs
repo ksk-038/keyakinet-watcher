@@ -161,6 +161,7 @@ async function scanCity(city, dates, G, refresh = false) {
           }
           // 体育室など「面」を分けて貸す部屋は、全面だけでなく半面などの空きも見る（広さは面の分だけ小さくする）
           const men = menOf(pages[j]?.body);
+          for (const m of men) Y.saw(city.name, `${f.name} ${t.r.name}（${m.label}）`);
           if (men.length) halves.push({ ...t, men });
         });
         for (const h of halves) {
