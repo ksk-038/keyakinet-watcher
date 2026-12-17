@@ -5,6 +5,10 @@ on:
     - cron: "18 0-14/2,22 * * *"   # 予備（ふだんは YANAGIBA の Supabase から2時間おき・日本時間7〜23時台。先着予約が始まる時刻にも動く）
   workflow_dispatch:
     inputs:
+      search_ids:
+        description: "空き検索のID（カンマ区切り）。入れると、その検索の日だけ調べてすぐアプリに送る（LINEは送らない・記録は残さない）"
+        type: string
+        default: ""
       debug:
         description: "各画面のスクショを保存する（動作確認用）"
         type: boolean
@@ -15,7 +19,8 @@ on:
         default: false
 
 concurrency:
-  group: bunkyo-watch
+  # 空き検索だけ調べる回は、検索ごとに別の順番待ち（ふだんの見回りの終わりを待たない・あとの検索に消されない）
+  group: bunkyo-watch-${{ inputs.search_ids || 'main' }}
   cancel-in-progress: false
 
 jobs:
@@ -39,16 +44,17 @@ jobs:
 
       - name: 監視実行
         env:
+          SEARCH_IDS: ${{ inputs.search_ids }}
           DEBUG: ${{ (github.event_name == 'push' || inputs.debug) && '1' || '0' }}
           FORCE: ${{ github.event_name != 'schedule' && '1' || '0' }}
           TEST_NOTIFY: ${{ inputs.test_notify && '1' || '0' }}
-          LINE_CHANNEL_ACCESS_TOKEN: ${{ secrets.LINE_CHANNEL_ACCESS_TOKEN }}
+          LINE_CHANNEL_ACCESS_TOKEN: ${{ !inputs.search_ids && secrets.LINE_CHANNEL_ACCESS_TOKEN || '' }}
           LINE_USER_ID: ${{ secrets.LINE_USER_ID }}
           YANAGIBA_SECRET: ${{ secrets.YANAGIBA_SECRET }}
         run: node bunkyo/watch.mjs
 
       - name: 通知記録を保存
-        if: always()
+        if: always() && !inputs.search_ids
         uses: actions/cache/save@v4
         with:
           path: state-bunkyo

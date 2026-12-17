@@ -66,6 +66,9 @@ export const bigEnough = (area, date, cap = null, base = '東京') => area != nu
 // アプリの「まだ施設が取れていない日」を読む。watch は各区の config.watch（何ヶ月先まで見るか）、ward は区の名前
 //   その区を使う拠点（区・施設の予約のきまりの「どこの練習の施設か」）の練習だけ。きまりがない区は東京
 //   → { teams, gaps: [{ team, date, time, title, base }], dates: Set, rules }。読めなかったら gaps は null
+// 空き検索を作ったときの「その検索だけ調べる回」（GitHub の実行のときに search_ids が渡される）
+//   その検索の日だけ調べて、すぐアプリに送る。まだ取れていない日・ほかの空き検索はふだんの見回りに任せる
+export const ONLY_SEARCHES = (process.env.SEARCH_IDS || '').split(',').map((x) => x.trim()).filter(Boolean);
 export async function load(watch, today, ward) {
   const empty = { teams: [], gaps: null, dates: new Set(), rules: [], searches: [], sdates: new Set(), skips: new Map() };
   if (!SECRET) return empty;
@@ -87,18 +90,19 @@ export async function load(watch, today, ward) {
       if (!rs.length) return OSAKA_WARDS.includes(ward) ? base === '大阪' : !base || /東京/.test(base);
       return rs.some((r) => !r.base || !base || r.base === base);
     };
-    const gaps = list.flatMap((x) =>
+    const gaps = ONLY_SEARCHES.length ? [] : list.flatMap((x) =>
       (x.gaps || [])
         .filter((g) => !g.outdoor && g.date > today && g.date <= far && forBase(x.team_id, g.base || null))
         .map((g) => ({ team: x.team_id, date: g.date, time: g.time || null, title: g.title || g.label || '練習', base: g.base || null })),
     );
     const dates = new Set(gaps.map((g) => g.date));
-    console.log(`YANAGIBAのまだ取れていない日: ${[...dates].sort().map(L.label).join(' ') || 'なし'}`);
+    if (ONLY_SEARCHES.length) console.log('作ったばかりの空き検索だけを調べる回です（まだ取れていない日・ほかの空き検索は、ふだんの見回りで調べます）');
+    else console.log(`YANAGIBAのまだ取れていない日: ${[...dates].sort().map(L.label).join(' ') || 'なし'}`);
     // 空き検索（アプリに載せない練習用）。日にち・時間・拠点・広さ（min〜max）
     //   今日の分も調べる（その日のうちに使える空きを探すこともあるため。まだ取れていない日の練習は明日から）
     const searches = list.flatMap((x) =>
       (x.searches || [])
-        .filter((q) => q.date >= today && q.date <= far && forBase(x.team_id, q.base || null))
+        .filter((q) => q.date >= today && q.date <= far && forBase(x.team_id, q.base || null) && (!ONLY_SEARCHES.length || ONLY_SEARCHES.includes(q.id)))
         .map((q) => ({ team: x.team_id, id: q.id, date: q.date, time: q.time || null, title: '空き検索', min: q.min_area ?? null, max: q.max_area ?? null, line: q.line === true, at: q.at || null })),
     );
     const sdates = new Set(searches.map((q) => q.date));
@@ -412,6 +416,12 @@ export async function report(G, { site, ward, url, stateDir = null }, slots) {
         ...(G.searches || []).filter((q) => q.team === team).map((q) => `s:${q.id}`),
       ];
       const hash = createHash('sha1').update(JSON.stringify([mine, [...new Set(checked)].sort(), L.jstToday()])).digest('hex');
+      if (ONLY_SEARCHES.length) {
+        // その検索の分だけ差し替える（ほかの日・ほかの検索の空きはそのまま）。前回の記録とはくらべない
+        const r = await rpc('facility_watch_report', { p_team: team, p_site: site, p_ward: ward, p_rows: mine, p_checked: [...new Set(checked)], p_searches: ONLY_SEARCHES });
+        console.log(`YANAGIBAへ送信（空き検索だけ）: ${mine.length}件（新しい空き ${r.new}件・なくなった空き ${r.removed}件）`);
+        continue;
+      }
       const prev = last[team];
       if (prev && prev.hash === hash && Date.now() - Date.parse(prev.at) < 6 * 3600e3) {
         console.log(`YANAGIBA: 前回と同じなので送りません（${mine.length}件）`);
@@ -425,5 +435,5 @@ export async function report(G, { site, ward, url, stateDir = null }, slots) {
       console.warn(`⚠ YANAGIBAへ送れません: ${e.message}`);
     }
   }
-  if (memo) { await fs.mkdir(stateDir, { recursive: true }); await fs.writeFile(memo, JSON.stringify(sent)); }
+  if (memo && !ONLY_SEARCHES.length) { await fs.mkdir(stateDir, { recursive: true }); await fs.writeFile(memo, JSON.stringify(sent)); }
 }
