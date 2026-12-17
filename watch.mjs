@@ -36,6 +36,14 @@ async function saveState(s) {
 // 1ヶ月分の表示ぶん: 候補セルを選んで時間帯の空きを返す（選べるのは1回10件まで）
 const MAX_SELECT = 10;
 
+// 時間帯の画面で確かめるのは、始めてから CHECK_BUDGET 分まで。それを過ぎたら残りは前回の結果を使い、
+// 次の見回りで続きを確かめる（前は全部確かめ終わるまで続け、時間切れで止まると結果が1件もアプリに届かなかった）
+const T0 = Date.now();
+const CHECK_BUDGET = 25 * 60e3;
+const overBudget = () => Date.now() - T0 > CHECK_BUDGET;
+// 途中まで確かめた結果も、ひとまとまりごとに保存する（途中で止まっても、次の見回りは続きから）
+let progress = null;
+
 // YANAGIBAのまだ取れていない平日がある期間だけ、平日用の施設（weekdayFacilities）も見る
 //   施設が多いと表の表示が重くて止まるので、平日用の施設は15施設ずつに分けて見る
 // 予約サイトの部屋名をシートと合わせる：後ろの広さ（「(667㎡)」「全面364.00㎡」）と定員を外し、部屋名が施設名と同じなら「体育館」にする
@@ -124,7 +132,17 @@ async function checkSlots(browser, w, cache, targets, G) {
   for (const c of picks) console.log(`  ${c.date} ${c.facility} ${c.room} ${L.markOf(c.sym)}${check.includes(c) ? ' ←確認' : ''}`);
   const out = [];
   for (const c of picks.filter((c) => !check.includes(c))) out.push(...(cache[c.key]?.slots || []));
-  for (let i = 0; i < check.length; i += MAX_SELECT) out.push(...(await retry(() => checkChunk(browser, w, check.slice(i, i + MAX_SELECT), cache, targets, G))));
+  for (let i = 0; i < check.length; i += MAX_SELECT) {
+    const part = check.slice(i, i + MAX_SELECT);
+    if (overBudget()) {
+      // 時間切れ：残りは前回確かめた結果を使う（まだ一度も確かめていないコマは次の見回りで）
+      console.log(`  時間がかかっているので、残り${check.length - i}コマは次の見回りで確かめます`);
+      for (const c of check.slice(i)) out.push(...(cache[c.key]?.slots || []));
+      break;
+    }
+    out.push(...(await retry(() => checkChunk(browser, w, part, cache, targets, G))));
+    if (progress) await saveState({ ...progress, cells: cache });
+  }
   return out;
 }
 async function checkChunk(browser, w, check, cache, targets, G) {
@@ -187,6 +205,7 @@ async function main() {
   const state = await loadState();
   const browser = await chromium.launch();
   const cache = state.cells || {};
+  progress = state;
   let open = [];
   try {
     const wins = spans(dates);
