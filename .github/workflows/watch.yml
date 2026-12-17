@@ -21,7 +21,7 @@ concurrency:
 jobs:
   watch:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 90   # 空き検索で日にちや広さが増えると40分では読み切れず、途中で止まって結果が出なかった（2026/12/17）
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
