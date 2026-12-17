@@ -8,6 +8,7 @@ import fs from 'node:fs/promises';
 import * as L from './lib.mjs';
 import * as S from './scrape.mjs';
 import * as Y from './yanagiba.mjs';
+import { roomInfoFor, roomStatusFor } from './roominfo.mjs';
 
 const config = JSON.parse(await fs.readFile(new URL('./config.json', import.meta.url), 'utf8'));
 const rooms = JSON.parse(await fs.readFile(new URL('./rooms.json', import.meta.url), 'utf8'));
@@ -66,9 +67,15 @@ const facilityOk = (c, G) => !L.badRoom(c.room) && !WD_ONLY.has(c.facility) || (
 // いつもの条件（土曜はいつもの施設・部屋。YANAGIBAのまだ取れていない平日は平日用の施設の100㎡以上も）
 // 部屋名に書いてある定員（例：「（定員60）」）
 const capOf = (room) => { const m = L.norm(room).match(/定員(\d+)/); return m ? Number(m[1]) : null; };
-const usualOk = (c, G) => facilityOk(c, G) && (L.roomOk(c.room, config.roomFilter) || (G.dates.has(c.date) && Y.bigEnough(L.areaOf(c.facility, c.room, rooms), c.date, capOf(c.room))));
+// 部屋の広さ・使えるかどうかは、施設詳細スプレッドシート（世田谷区のシート）を見る（アプリに出すときと同じ表）
+//   シートにない部屋だけ、前に作った広さの表（rooms.json）を使う。シートで「利用不可」・シートにない部屋は、時間帯の画面で確かめない
+let sheetInfo = () => null;
+let sheetStatus = () => 'ok';
+const areaFor = (fac, room) => sheetInfo(setaPlace(fac, room))?.area ?? L.areaOf(fac, room, rooms);
+const sheetOk = (c) => sheetStatus(setaPlace(c.facility, c.room)) === 'ok';
+const usualOk = (c, G) => sheetOk(c) && facilityOk(c, G) && (L.roomOk(c.room, config.roomFilter) || (G.dates.has(c.date) && Y.bigEnough(areaFor(c.facility, c.room), c.date, capOf(c.room))));
 // 空き検索の日は、いつもの施設と平日用の施設の、その広さの部屋
-const searchOk = (c, G) => !L.badRoom(c.room) && Y.searchHit(G, c.date, L.areaOf(c.facility, c.room, rooms), capOf(c.room));
+const searchOk = (c, G) => sheetOk(c) && !L.badRoom(c.room) && Y.searchHit(G, c.date, areaFor(c.facility, c.room), capOf(c.room));
 
 async function loadGrid(page, start, cfg = config, span = '1ヶ月', open = true) {
   if (open) await S.openFacilityGrid(page, cfg);
@@ -158,7 +165,7 @@ async function checkChunk(browser, w, check, cache, targets, G) {
     for (const c of check) cache[c.key] = { sym: c.sym, at: now, slots: [] };
     const slots = raw
       .filter((s) => L.markOf(s.sym) === '○')
-      .map((s) => ({ facility: s.facility, room: s.room, date: L.parseJpDate(s.dateText), time: L.fmtTime(s.time), area: L.areaOf(s.facility, s.room, rooms) }))
+      .map((s) => ({ facility: s.facility, room: s.room, date: L.parseJpDate(s.dateText), time: L.fmtTime(s.time), area: areaFor(s.facility, s.room) }))
       .filter((s) => s.date && targets.has(s.date))
       .map((s) => ({ ...s, usual: usualOk(s, G) }))
       .filter((s) => s.usual || searchOk(s, G));
@@ -202,6 +209,8 @@ async function main() {
   console.log(`見張る日付: ${dates.map(L.label).join(' ')}`);
   const targets = new Set(dates);
 
+  sheetInfo = await roomInfoFor('世田谷区');
+  sheetStatus = await roomStatusFor('世田谷区');
   const state = await loadState();
   const browser = await chromium.launch();
   const cache = state.cells || {};
