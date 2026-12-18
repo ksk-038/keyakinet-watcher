@@ -112,7 +112,8 @@ async function readTable(page, today) {
       let days = [];
       for (const tr of el.querySelectorAll('tr')) {
         const nm = tr.querySelector('.shisetu_name');
-        if (nm) { room = nm.innerText.trim(); continue; }
+        // 部屋名の下に「● 団体（１０名以上）でご使用ください。」の注意書きがつくので、1行目だけ
+        if (nm) { room = nm.innerText.split('\n')[0].replace(/●.*$/, '').trim(); continue; }
         const ds = [...tr.querySelectorAll('p.day')];
         if (ds.length) { days = ds.map((p) => p.innerText.replace(/\s+/g, '')); continue; }
         const t = tr.querySelector('td.facmdstime');
